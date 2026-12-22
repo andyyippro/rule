@@ -736,6 +736,13 @@ proxy-groups:
       - airport
     exclude-filter: *loose_node_exclude
 
+  - name: 🛡️ WebRTC
+    type: select
+    proxies:
+      - 🇺🇸 美国DMIT
+      - 🇯🇵 日本-静态IP
+      - REJECT
+
   - name: GLOBAL
     type: select
     proxies:
@@ -803,6 +810,7 @@ rule-anchor:
 
 rule-providers:
   OpenAI / Domain: {<<: *class, url: "https://cclsst.oss-cn-shenzhen.aliyuncs.com/rules/OpenAI.list"}
+  STUN / Domain: {<<: *class, url: "https://cclsst.oss-cn-shenzhen.aliyuncs.com/rules/STUN.list"}
   ProxyLiteNew / Domain: {<<: *class, url: "https://cclsst.oss-cn-shenzhen.aliyuncs.com/rules/ProxyLiteNew.list"}
   Japan / Domain: {<<: *class, url: "https://cclsst.oss-cn-shenzhen.aliyuncs.com/rules/JapanSites.list"}
   VendorVideo / Domain: {<<: *class, url: "https://cclsst.oss-cn-shenzhen.aliyuncs.com/rules/VendorVideoSites.list"}
@@ -812,6 +820,7 @@ rule-providers:
 
 rules:
   - RULE-SET,OpenAI / Domain,🤖 ChatGPT
+  - RULE-SET,STUN / Domain,🛡️ WebRTC
   - 'AND,((IP-CIDR,156.246.94.212/32),(DST-PORT,41046),(NETWORK,tcp)),🇺🇸 美国DMIT'
   - RULE-SET,VendorVideo / Domain,🎬 片商视频故转
   - RULE-SET,Japan / Domain,🎮 片商故转

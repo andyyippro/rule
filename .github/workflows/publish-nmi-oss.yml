@@ -11,6 +11,7 @@ on:
       - 'bei260317-oss.ini'
       - 'nmi-oss-CHANGELOG.md'
       - 'OpenAI.list'
+      - 'STUN.list'
       - 'OPENAI-RULES.md'
       - 'scripts/validate-oss-public-copies.py'
       - '.github/workflows/publish-nmi-oss.yml'
@@ -179,6 +180,20 @@ jobs:
           headers_file="${work_dir}/response.headers"
           remote_file="${work_dir}/remote.yaml"
           trap 'rm -rf -- "$work_dir"' EXIT
+
+          # 规则和配置独立发布，先确认新清单可匿名读取且内容一致。
+          stun_url="https://${OSS_BUCKET}.${endpoint_host}/rules/STUN.list"
+          for attempt in {1..18}; do
+            if curl -fsS --connect-timeout 5 --max-time 10 "$stun_url" -o "$work_dir/STUN.list" &&
+              cmp -s STUN.list "$work_dir/STUN.list"; then
+              break
+            fi
+            if (( attempt == 18 )); then
+              echo 'STUN.list 未同步，停止覆盖订阅。' >&2
+              exit 1
+            fi
+            sleep 5
+          done
 
           hash_label_count="$(grep -Ec '^# NMI_OSS_NODES_SHA256:' nmi-oss.yaml || true)"
           hash_count="$(grep -Ec '^# NMI_OSS_NODES_SHA256: [0-9a-f]{64}$' nmi-oss.yaml || true)"

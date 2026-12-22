@@ -140,6 +140,7 @@ EXPECTED_RULE_FILES = {
         "JapanSites.list",
         "LocalDirect.list",
         "OpenAI.list",
+        "STUN.list",
         "ProxyLiteNew.list",
         "VendorVideoSites.list",
     ],
@@ -181,6 +182,8 @@ EXPECTED_RULE_LINES = {
     "nmi": [
         '  OpenAI / Domain: {<<: *class, url: "' + OSS_RULE_ROOT + 'OpenAI.list"}',
         '  - RULE-SET,OpenAI / Domain,🤖 ChatGPT',
+        '  STUN / Domain: {<<: *class, url: "' + OSS_RULE_ROOT + 'STUN.list"}',
+        '  - RULE-SET,STUN / Domain,🛡️ WebRTC',
         '  ProxyLiteNew / Domain: {<<: *class, url: "' + OSS_RULE_ROOT + 'ProxyLiteNew.list"}',
         '  Japan / Domain: {<<: *class, url: "' + OSS_RULE_ROOT + 'JapanSites.list"}',
         '  VendorVideo / Domain: {<<: *class, url: "' + OSS_RULE_ROOT + 'VendorVideoSites.list"}',
@@ -1494,6 +1497,8 @@ def validate_index_public_changes() -> None:
             path = encoded_path.decode("utf-8")
         except UnicodeDecodeError as exc:
             raise PublicCopyValidationError("invalid staged path encoding") from exc
+        if path == "STUN.list":
+            validate_stun_list(from_index=True)
         if path in TOOL_SOURCE_PATHS:
             validate_staged_tool_source(path)
         else:
@@ -1872,6 +1877,53 @@ def detect_openai_adoption(texts: dict[str, str]) -> bool:
     return states[0]
 
 
+# IPPure WebRTC test endpoints. Keep the public list exact, without suffix wildcards.
+STUN_HOSTS = (
+    "stun.chat.bilibili.com",
+    "stun.hitv.com",
+    "stun.miwifi.com",
+    "stun.l.google.com",
+    "stun.cloudflare.com",
+    "global.stun.twilio.com",
+    "stun.nextcloud.com",
+    "stun.voip.blackberry.com",
+    "stun.freeswitch.org",
+)
+
+
+def validate_stun_list(from_index: bool) -> None:
+    expected = "".join(f"DOMAIN,{host}\n" for host in STUN_HOSTS).encode()
+    if read_bytes("STUN.list", from_index) != expected:
+        raise PublicCopyValidationError("STUN exact domain list mismatch")
+
+
+def validate_stun_routing(text: str, openai_adopted: bool) -> None:
+    config = load_unique_yaml(text)
+    rule = "RULE-SET,STUN / Domain,🛡️ WebRTC"
+    if not isinstance(config, dict):
+        raise PublicCopyValidationError("invalid nmi config")
+    rules = config.get("rules")
+    prefix = ["RULE-SET,OpenAI / Domain,🤖 ChatGPT", rule] if openai_adopted else [rule]
+    if not isinstance(rules, list) or rules[:len(prefix)] != prefix or rules.count(rule) != 1:
+        raise PublicCopyValidationError("STUN priority mismatch")
+    selectors = config.get("proxy-groups")
+    if not isinstance(selectors, list) or not all(isinstance(g, dict) for g in selectors):
+        raise PublicCopyValidationError("invalid proxy groups")
+    groups = [g for g in selectors if g.get("name") == "🛡️ WebRTC"]
+    if groups != [{
+        "name": "🛡️ WebRTC",
+        "type": "select",
+        "proxies": ["🇺🇸 美国DMIT", "🇯🇵 日本-静态IP", "REJECT"],
+    }]:
+        raise PublicCopyValidationError("WebRTC selector mismatch")
+    providers = config.get("rule-providers")
+    if not isinstance(providers, dict) or providers.get("STUN / Domain") != {
+        "type": "http", "behavior": "classical", "format": "text",
+        "interval": 3600, "url": OSS_RULE_ROOT + "STUN.list",
+    }:
+        raise PublicCopyValidationError("STUN provider mismatch")
+
+
 def validate_copy_set(
     paths: list[str],
     from_index: bool,
@@ -1893,6 +1945,8 @@ def validate_copy_set(
     openai_adopted = detect_openai_adoption(texts)
     if not openai_adopted and not allow_legacy_openai:
         raise PublicCopyValidationError("OpenAI rule adoption is required")
+    validate_stun_list(from_index)
+    validate_stun_routing(texts["nmi"], openai_adopted)
     if Path(paths[5]).suffix.lower() != ".md":
         raise PublicCopyValidationError("copy changelog must use .md suffix")
     require_exact_line(texts["changelog"], CHANGELOG_TITLE)
@@ -2156,9 +2210,11 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="validate each staged public text file independently from the Git index",
     )
+    parser.add_argument("--stun-list", action="store_true", help="validate STUN.list")
     args = parser.parse_args()
     if (
-        not args.yaml_only
+        not args.stun_list
+        and not args.yaml_only
         and not args.public
         and not args.copy_set
         and not args.transition_copy_set
@@ -2173,6 +2229,8 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     try:
+        if args.stun_list:
+            validate_stun_list(args.index)
         for path in args.yaml_only:
             validate_yaml_only(path, args.index)
         for path in args.public:

@@ -37,6 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 scripts/validate-oss-public-copies.py --stun-list
           expected=(
             Direct.list
             HongKongSites.list
@@ -45,6 +46,7 @@ jobs:
             OpenAI.list
             ProxyLiteNew.list
             SingaporeSites.list
+            STUN.list
             UpdateHosts.list
             VendorVideoSites.list
           )
@@ -66,6 +68,7 @@ jobs:
               "OpenAI.list",
               "ProxyLiteNew.list",
               "SingaporeSites.list",
+              "STUN.list",
               "UpdateHosts.list",
               "VendorVideoSites.list",
           )
@@ -138,6 +141,7 @@ jobs:
             OpenAI.list
             ProxyLiteNew.list
             SingaporeSites.list
+            STUN.list
             UpdateHosts.list
             VendorVideoSites.list
           )
@@ -175,4 +179,4 @@ jobs:
               exit 1
             fi
           done
-          echo '9 个规则 OSS 副本均已通过匿名逐字节校验。'
+          echo '10 个规则 OSS 副本均已通过匿名逐字节校验。'
